@@ -1,6 +1,6 @@
 import { traceRequest } from '@/lib/observability/trace';
-import { cookies } from 'next/headers';
-import { authenticate, MemoryError, SESSION_COOKIE } from '@/lib/memory/auth';
+import { MemoryError } from '@/lib/memory/auth';
+import { LOCAL_USER } from '@/lib/memory/local-user';
 import { openDatabase } from '@/lib/memory/store';
 import { deleteRecord, getRecord, indexRecord, listRecords, saveRecord, searchMemory } from '@/lib/memory/service';
 import { failure, json, readBody } from '@/lib/memory/http';
@@ -10,7 +10,7 @@ export const runtime = 'nodejs';
 async function handleGET(request: Request) {
   const db = await openDatabase();
   try {
-    const owner = (await authenticate(db, (await cookies()).get(SESSION_COOKIE)?.value)).id;
+    const owner = LOCAL_USER.id;
     const id = new URL(request.url).searchParams.get('id');
     return json(id ? { record: (await getRecord(db, owner, id)) } : { records: (await listRecords(db, owner)) });
   } catch (error) { return failure(error); }
@@ -19,7 +19,7 @@ async function handleGET(request: Request) {
 async function handlePOST(request: Request) {
   const db = await openDatabase();
   try {
-    const owner = (await authenticate(db, (await cookies()).get(SESSION_COOKIE)?.value)).id;
+    const owner = LOCAL_USER.id;
     const body = await readBody(request);
     if (body.action === 'import') {
       const result = await importBrowserRecords(db, owner, body.records, body.confirmed === true);

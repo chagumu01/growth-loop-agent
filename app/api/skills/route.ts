@@ -1,5 +1,4 @@
-import { cookies } from 'next/headers';
-import { authenticate, SESSION_COOKIE } from '@/lib/memory/auth';
+import { LOCAL_USER } from '@/lib/memory/local-user';
 import { openDatabase } from '@/lib/memory/store';
 import { failure, json, readBody } from '@/lib/memory/http';
 import { traceRequest } from '@/lib/observability/trace';
@@ -10,7 +9,7 @@ export async function GET(request: Request) {
   return traceRequest(request, async () => {
     const db = await openDatabase();
     try {
-      const owner = (await authenticate(db, (await cookies()).get(SESSION_COOKIE)?.value)).id;
+      const owner = LOCAL_USER.id;
       const runs = (await db.prepare("SELECT count(*) AS n FROM skill_runs WHERE user_id=? AND task_type='course.generate'").get(owner)) as { n: number };
       const hits = (await db.prepare("SELECT count(*) AS n FROM skill_executions WHERE user_id=? AND outcome='success' AND shadow=0").get(owner)) as { n: number };
       const skills = await db.prepare('SELECT id,name,status,version,success_count,fail_count,window_success,shadow_streak FROM skills WHERE user_id=?').all(owner);
@@ -29,7 +28,7 @@ export async function POST(request: Request) {
   return traceRequest(request, async () => {
     const db = await openDatabase();
     try {
-      const owner = (await authenticate(db, (await cookies()).get(SESSION_COOKIE)?.value)).id;
+      const owner = LOCAL_USER.id;
       const body = await readBody(request);
       if (body.action !== 'rollback' || typeof body.id !== 'string') return json({ error: 'Invalid rollback request' }, 400);
       await rollbackSkill({ db, owner }, body.id);

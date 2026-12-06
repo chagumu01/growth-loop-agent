@@ -6,7 +6,7 @@ import { DomainError } from './errors';
 
 const seedIds = new Set([...demoSeed.tasks, ...demoSeed.learningLogs].map(item => item.id));
 export async function importBrowserRecords(db: Database, owner: string, input: unknown, confirmed: boolean) {
-  if (confirmed !== true) throw new DomainError('请先确认这些浏览器记录属于当前账号。');
+  if (confirmed !== true) throw new DomainError('请先确认导入这些浏览器记录到本机数据。');
   if (!Array.isArray(input) || input.length > 500) throw new DomainError('导入需要最多 500 条记录。');
   return await transaction(db, async () => {
     let imported = 0, skipped = 0;
