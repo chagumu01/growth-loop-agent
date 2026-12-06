@@ -3,10 +3,9 @@
 import { useEffect, useState } from 'react';
 import type { Citation, MemoryRecord } from '@/lib/memory/service';
 import styles from './memory.module.css';
-import { useSession } from '../session';
 
 type SearchResult = { answer: string; citations: Citation[]; mode: string; warning: string };
-type Reply = { user?: { name: string }; records?: MemoryRecord[]; record?: MemoryRecord } & Partial<SearchResult>;
+type Reply = { records?: MemoryRecord[]; record?: MemoryRecord } & Partial<SearchResult>;
 async function request(path: string, body?: object): Promise<Reply> {
   const response = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' });
   const data = await response.json();
@@ -16,14 +15,9 @@ async function request(path: string, body?: object): Promise<Reply> {
 const empty = { title: '', content: '', source: '手动记录', kind: 'note' as MemoryRecord['kind'] };
 const statusLabels: Record<string, string> = { keyword: '关键词可检索', pending: '待建立向量索引', failed: '向量索引失败', ready: '混合检索就绪' };
 export default function MemoryPanel() {
-  const { changed } = useSession();
-  const [user, setUser] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const [name, setName] = useState('');
-  const [password, setPassword] = useState('');
-  const [register, setRegister] = useState(false);
   const [records, setRecords] = useState<MemoryRecord[]>([]);
   const [form, setForm] = useState(empty);
   const [editing, setEditing] = useState<MemoryRecord | null>(null);
@@ -36,12 +30,8 @@ export default function MemoryPanel() {
     let active = true;
     async function load() {
       try {
-        const response = await fetch('/api/memory/session', { cache: 'no-store' });
-        if (response.status === 401) return;
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || '无法读取登录状态。');
         const entries = await request('/api/memory');
-        if (active) { setUser(data.user.name); setRecords(entries.records || []); }
+        if (active) setRecords(entries.records || []);
       } catch (error) { if (active) setMessage(error instanceof Error ? error.message : '加载失败。'); }
       finally { if (active) setLoading(false); }
     }
@@ -59,7 +49,7 @@ export default function MemoryPanel() {
   }
   function clearEvidence() { setResult(null); setView(null); setDeleting(null); }
   async function importLogs() {
-    if (!window.confirm('将此浏览器的历史记录导入当前账号？请确认这些记录属于你。')) return;
+    if (!window.confirm('将本浏览器的历史记录导入本机 SQLite？')) return;
     await perform(async () => {
       const records: unknown = JSON.parse(localStorage.getItem('growth-loop.logs.v2') || '[]');
       if (!Array.isArray(records)) throw new Error('本机记录格式无效。');
@@ -73,22 +63,9 @@ export default function MemoryPanel() {
   }
 
   return <section className={styles.page} aria-label="学习记忆内容">
-    <header className={styles.header}><div><span className="eyebrow">LEARNING MEMORY</span><h2>个人学习库</h2><p>把笔记、测验反馈与成果保存为可回看的证据。</p></div>{user && <button disabled={busy} onClick={() => void perform(async () => {
-      await request('/api/memory/session', { action: 'logout' }); setUser(null); setRecords([]); setForm(empty); setEditing(null); clearEvidence(); await changed();
-    })}>{user} · 退出</button>}</header>
     <p className={styles.message} role="status" aria-live="polite">{message || (busy ? '正在处理，请稍候…' : '')}</p>
-    {loading ? <p>正在读取登录状态…</p> : !user ? <section className={styles.card}>
-      <h2>{register ? '创建学习记忆账号' : '登录学习记忆'}</h2><p>与“我的账号”使用同一账号，记录按账号隔离。请记住密码；当前未提供密码找回。</p>
-      <form onSubmit={event => { event.preventDefault(); void perform(async () => {
-        const data = await request('/api/memory/session', { action: register ? 'register' : 'login', name, password });
-        setPassword(''); setUser(data.user!.name); await refresh(); await changed();
-      }); }}>
-        <label>账号<input required minLength={3} maxLength={40} pattern={"[a-zA-Z0-9_\\-]+"} autoComplete="username" value={name} onChange={e => setName(e.target.value)} /></label>
-        <label>密码（至少 10 位）<input required type="password" minLength={10} maxLength={128} autoComplete={register ? 'new-password' : 'current-password'} value={password} onChange={e => setPassword(e.target.value)} /></label>
-        <button disabled={busy} type="submit">{register ? '创建账号并登录' : '登录'}</button>
-      </form><button disabled={busy} onClick={() => setRegister(!register)}>{register ? '已有账号，去登录' : '创建新账号'}</button>
-    </section> : <>
-      <section className={styles.card}><h2>向学习记忆提问</h2><p>试试“Agent 工具调用”或“哪些知识点还没有掌握”。回答附原始记录，缺少证据时不会猜测。</p>
+    {loading ? <p>正在读取本机记录…</p> : <>
+      <section className={styles.card} data-tour="memory-search"><h2>向学习记忆提问</h2><p>试试“Agent 工具调用”或“哪些知识点还没有掌握”。回答附原始记录，缺少证据时不会猜测。</p>
         <form onSubmit={event => { event.preventDefault(); void perform(async () => { setResult(null); setView(null); const data = await request('/api/memory', { action: 'search', query }); setResult(data as SearchResult); }); }}>
           <label>问题<input required maxLength={500} value={query} onChange={e => { setQuery(e.target.value); setResult(null); }} /></label><button disabled={busy || !query.trim()}>检索学习记忆</button>
         </form>
@@ -110,7 +87,7 @@ export default function MemoryPanel() {
           <label>来源<input required maxLength={300} value={form.source} onChange={e => setForm({ ...form, source: e.target.value })} /></label>
           <label>内容<textarea required maxLength={20000} rows={9} value={form.content} onChange={e => setForm({ ...form, content: e.target.value })} /></label>
           <button disabled={busy}>确认保存{editing ? '修改' : ''}</button>{editing && <button type="button" disabled={busy} onClick={() => { setEditing(null); setForm(empty); }}>取消编辑</button>}
-        </form><hr /><button disabled={busy} onClick={() => void importLogs()}>导入本机历史记录</button><p>仅在你确认后导入当前账号，不包含演示种子数据。重复导入按原记录标识去重。</p>
+        </form><hr /><button disabled={busy} onClick={() => void importLogs()}>导入本机历史记录</button><p>确认后写入本机 SQLite，不包含演示种子数据。重复导入按原记录标识去重。</p>
       </section><section className={styles.card}><h2>原始记录（最近 {records.length} 条）</h2><button disabled={busy} onClick={() => void perform(async () => { clearEvidence(); await refresh(); })}>刷新记录</button>
         {!records.length && <p>暂无学习记忆。先保存一条笔记，再检索其中的知识点。</p>}
         {records.map(record => <article key={record.id} className={styles.record}><h3>{record.title}</h3><p>{record.content.slice(0, 100)}{record.content.length > 100 ? '…' : ''}</p><small>{record.kind === 'feedback' ? '测验反馈' : record.kind === 'project' ? '项目成果' : '学习笔记'} · 版本 {record.version} · {statusLabels[record.index_status]}</small>{record.index_error && <p>{record.index_error}</p>}
