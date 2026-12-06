@@ -26,9 +26,18 @@ import {
   Trophy,
   X,
 } from "lucide-react";
-import { demoSeed, type Goal, type Task, type TaskKind, weeklyBars } from "@/lib/demo-data";
+import type { TaskKind, WorkspaceMetrics, WorkspacePlan, WorkspaceTask } from "@/lib/workspace/types";
 
-export type MobileTab = "今日" | "计划" | "记录" | "成长" | "课程" | "学习记忆" | "行动与计划" | "账号与个人数据";
+type Task = WorkspaceTask;
+type Goal = WorkspacePlan;
+
+function formatLogTime(iso: string) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+}
+
+export type MobileTab = "今日" | "计划" | "记录" | "成长" | "课程" | "学习记忆" | "行动与计划" | "本机数据";
 
 type MobileLiveLog = {
   id: string;
@@ -49,6 +58,8 @@ type MobileAppShellProps = {
   logs: MobileLiveLog[];
   doneCount: number;
   earnedCoins: number;
+  metrics: WorkspaceMetrics;
+  goals: Goal[];
   input: string;
   setInput: Dispatch<SetStateAction<string>>;
   onSubmit: () => void;
@@ -84,6 +95,8 @@ export default function MobileAppShell({
   logs,
   doneCount,
   earnedCoins,
+  metrics,
+  goals,
   input,
   setInput,
   onSubmit,
@@ -134,8 +147,8 @@ export default function MobileAppShell({
           <span>成长回路</span>
         </div>
         <div className="app-mobile-v3-top-actions">
-          <span className="app-mobile-v3-streak"><Flame size={14} /> {demoSeed.user.streak}</span>
-          <button className="app-mobile-v3-avatar" aria-label={`打开账号与个人数据：${profileName}`} onClick={() => onNavigate("账号与个人数据")}>{avatarLabel}</button>
+          <span className="app-mobile-v3-streak"><Flame size={14} /> {metrics.streak}</span>
+          <button className="app-mobile-v3-avatar" aria-label={`打开本机数据：${profileName}`} onClick={() => onNavigate("本机数据")}>{avatarLabel}</button>
         </div>
       </header>
 
@@ -149,6 +162,7 @@ export default function MobileAppShell({
           <MobileTodayV4
             tasks={tasks}
             doneCount={doneCount}
+            metrics={metrics}
             input={input}
             setInput={setInput}
             onSubmit={onSubmit}
@@ -166,6 +180,7 @@ export default function MobileAppShell({
           <MobilePlanV3
             tasks={tasks}
             doneCount={doneCount}
+            goals={goals}
             onToggleTask={onToggleTask}
             onSplitGoal={onSplitGoal}
             onToggleFocus={onToggleFocus}
@@ -174,14 +189,14 @@ export default function MobileAppShell({
           />
         )}
         {activeTab === "课程" && learningStudio}
-        {activeTab === "账号与个人数据" && accountPanel}
+        {activeTab === "本机数据" && accountPanel}
         {activeTab === "学习记忆" && memoryPanel}
         {activeTab === "行动与计划" && actionsPanel}
         {activeTab === "记录" && <><button className="quiet-button" onClick={() => onNavigate("学习记忆")}>学习记忆 · 检索与来源</button><MobileRecordsV3 logs={logs} onOpenComposer={() => openComposer()} /></>}
-        {activeTab === "成长" && <><button className="quiet-button" onClick={() => onNavigate("账号与个人数据")}>账号与个人数据</button><MobileGrowthV3 earnedCoins={earnedCoins} /></>}
+        {activeTab === "成长" && <><button className="quiet-button" onClick={() => onNavigate("本机数据")}>本机数据</button><MobileGrowthV3 earnedCoins={earnedCoins} metrics={metrics} /></>}
       </div>
 
-      {!isHome && activeTab !== "课程" && activeTab !== "学习记忆" && activeTab !== "行动与计划" && activeTab !== "账号与个人数据" && <button className="app-mobile-v3-fab" onClick={() => openComposer()} aria-label="打开随手记录">
+      {!isHome && activeTab !== "课程" && activeTab !== "学习记忆" && activeTab !== "行动与计划" && activeTab !== "本机数据" && <button className="app-mobile-v3-fab" onClick={() => openComposer()} aria-label="打开随手记录">
         <Plus size={20} strokeWidth={2.8} />
         <span>记录</span>
       </button>}
@@ -213,6 +228,7 @@ export default function MobileAppShell({
 function MobileTodayV4({
   tasks,
   doneCount,
+  metrics,
   input,
   setInput,
   onSubmit,
@@ -227,6 +243,7 @@ function MobileTodayV4({
 }: {
   tasks: Task[];
   doneCount: number;
+  metrics: WorkspaceMetrics;
   input: string;
   setInput: Dispatch<SetStateAction<string>>;
   onSubmit: () => void;
@@ -240,12 +257,15 @@ function MobileTodayV4({
   onToggleFocus: () => void;
 }) {
   const primaryTask = tasks.find((task) => task.status === "current") || tasks.find((task) => task.status !== "done") || tasks[0];
+  const today = new Date();
+  const dateText = new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "long", day: "numeric" }).format(today);
+  const weekdayText = new Intl.DateTimeFormat("zh-CN", { weekday: "long" }).format(today);
 
   return (
     <div className="app-mobile-v4-home" data-mobile-home="v4">
       <section className="app-mobile-v4-meta" aria-label="今日状态">
-        <div className="app-mobile-v4-date"><span className="app-mobile-v4-mini-mark"><Sparkles size={12} /></span><strong>今天</strong><span>{demoSeed.user.weekdayLabel} · {demoSeed.user.dateLabel}</span></div>
-        <span className="app-mobile-v4-streak"><Flame size={13} /> 连续 {demoSeed.user.streak} 天</span>
+        <div className="app-mobile-v4-date"><span className="app-mobile-v4-mini-mark"><Sparkles size={12} /></span><strong>今天</strong><span>{weekdayText} · {dateText}</span></div>
+        <span className="app-mobile-v4-streak"><Flame size={13} /> 连续 {metrics.streak} 天</span>
       </section>
 
       <section className="app-mobile-v4-stage" aria-label="AI 今日对话">
@@ -285,20 +305,21 @@ function MobileTaskV3({ task, onToggle }: { task: Task; onToggle: (id: string) =
   );
 }
 
-function MobilePlanV3({ tasks, doneCount, onToggleTask, onSplitGoal, onToggleFocus, isFocusRunning, onOpenLearning }: { tasks: Task[]; doneCount: number; onToggleTask: (id: string) => void; onSplitGoal: (goal: Goal) => void; onToggleFocus: () => void; isFocusRunning: boolean; onOpenLearning: () => void }) {
-  const goal = demoSeed.goals[0];
+function MobilePlanV3({ tasks, doneCount, goals, onToggleTask, onSplitGoal, onToggleFocus, isFocusRunning, onOpenLearning }: { tasks: Task[]; doneCount: number; goals: Goal[]; onToggleTask: (id: string) => void; onSplitGoal: (goal: Goal) => void; onToggleFocus: () => void; isFocusRunning: boolean; onOpenLearning: () => void }) {
+  const goal = goals[0];
   return (
     <div className="app-mobile-v3-page app-mobile-v3-subpage">
       <section className="app-mobile-v3-page-title"><span className="app-mobile-v3-label">ROADMAP</span><h1>把目标放到今天。</h1><p>路线不是待办清单，它只需要告诉你下一步往哪里走。</p></section>
       <section className="app-mobile-v3-goal-card">
-        <div className="app-mobile-v3-goal-head"><span>进行中 · {goal.horizon}</span><Target size={17} /></div>
-        <h2>{goal.title}</h2><p>{goal.description}</p>
-        <div className="app-mobile-v3-goal-track"><b style={{ width: `${goal.progress}%` }} /></div>
-        <div className="app-mobile-v3-goal-foot"><span>当前进度</span><strong>{goal.progress}%</strong></div>
+        {goal ? <><div className="app-mobile-v3-goal-head"><span>{goal.status || "进行中"} · {goal.horizon || "自定义目标"}</span><Target size={17} /></div>
+          <h2>{goal.title}</h2><p>{goal.description}</p>
+          <div className="app-mobile-v3-goal-track"><b style={{ width: `${goal.progress}%` }} /></div>
+          <div className="app-mobile-v3-goal-foot"><span>当前进度</span><strong>{goal.progress}%</strong></div></>
+          : <p className="empty-state">还没有长期目标，到「本机数据」里添加。</p>}
       </section>
       <section className="app-mobile-v3-route-card">
         <div className="app-mobile-v3-block-heading"><div><span className="app-mobile-v3-label">AI ROUTE</span><h2>Agent 学习路线</h2></div><Sparkles size={17} /></div>
-        <div className="app-mobile-v3-route-step is-current"><div className="app-mobile-v3-route-index">01</div><div><strong>定义问题与验收标准</strong><p>把一个真实问题做成可观察的最小闭环。</p></div><button onClick={() => onSplitGoal({ id: "goal-ai-agent", title: "学习 Agent 并开发自己的 Agent", description: "从一个具体问题做出最小可运行闭环", progress: 0, horizon: "今日路线", status: "进行中" })} aria-label="添加今天的行动"><Plus size={15} /></button></div>
+        <div className="app-mobile-v3-route-step is-current"><div className="app-mobile-v3-route-index">01</div><div><strong>定义问题与验收标准</strong><p>把一个真实问题做成可观察的最小闭环。</p></div><button onClick={() => onSplitGoal({ id: "goal-ai-agent", type: "goal", position: 0, title: "学习 Agent 并开发自己的 Agent", description: "从一个具体问题做出最小可运行闭环", progress: 0, horizon: "今日路线", status: "进行中" })} aria-label="添加今天的行动"><Plus size={15} /></button></div>
         <div className="app-mobile-v3-route-step"><div className="app-mobile-v3-route-index">02</div><div><strong>连接工具与状态</strong><p>让 Agent 能够完成一次真实动作。</p></div><CircleCheck size={16} /></div>
         <div className="app-mobile-v3-route-step"><div className="app-mobile-v3-route-index">03</div><div><strong>跑通一次对话闭环</strong><p>从输入、判断到结果，留下可验证证据。</p></div><CircleCheck size={16} /></div>
       </section>
@@ -309,32 +330,27 @@ function MobilePlanV3({ tasks, doneCount, onToggleTask, onSplitGoal, onToggleFoc
 }
 
 function MobileRecordsV3({ logs, onOpenComposer }: { logs: MobileLiveLog[]; onOpenComposer: () => void }) {
-  const understandingCount = demoSeed.learningLogs.filter((log) => log.evidence !== "输入").length + logs.filter((log) => log.output).length;
-  const allRecords = [
-    ...logs.map((log) => ({ id: log.id, topic: log.topic, body: log.text, tag: log.output ? "已整理" : "已记录", time: log.createdAt, xp: log.xp, live: true })),
-    ...demoSeed.learningLogs.map((log) => ({ id: log.id, topic: log.topic, body: log.summary, tag: log.evidence === "应用" ? "实际应用" : log.evidence === "输入 + 输出" ? "理解回应" : "行动记录", time: log.occurredAt, xp: log.xp, live: false })),
-  ];
+  const understandingCount = logs.filter((log) => log.output || typeof log.quizScore === "number").length;
+  const allRecords = logs.map((log) => ({ id: log.id, topic: log.topic, body: log.text, tag: log.output ? "已整理" : "已记录", time: formatLogTime(log.createdAt), xp: log.xp, live: true }));
   return (
     <div className="app-mobile-v3-page app-mobile-v3-subpage">
       <section className="app-mobile-v3-page-title"><span className="app-mobile-v3-label">CAPTURE</span><h1>把今天收进来。</h1><p>想到什么就记什么，晚报会替你把零散片段串成进步。</p></section>
       <button className="app-mobile-v3-capture-cta" onClick={onOpenComposer}><span className="app-mobile-v3-capture-icon"><Plus size={19} /></span><span><strong>刚刚发生了什么？</strong><small>学习、运动、生活、休息，都可以</small></span><ArrowRight size={17} /></button>
-      <section className="app-mobile-v3-record-stats"><div><span>本周片段</span><strong>{allRecords.length}</strong></div><div><span>理解记录</span><strong>{understandingCount}</strong></div><div><span>获得 XP</span><strong>{demoSeed.learningLogs.reduce((total, log) => total + log.xp, 0) + logs.reduce((total, log) => total + log.xp, 0)}</strong></div></section>
+      <section className="app-mobile-v3-record-stats"><div><span>本周片段</span><strong>{allRecords.length}</strong></div><div><span>理解记录</span><strong>{understandingCount}</strong></div><div><span>获得 XP</span><strong>{logs.reduce((total, log) => total + log.xp, 0)}</strong></div></section>
       <section className="app-mobile-v3-timeline"><div className="app-mobile-v3-block-heading"><div><span className="app-mobile-v3-label">RECENT</span><h2>成长时间线</h2></div><MoreHorizontal size={18} /></div>{allRecords.map((record) => <article className={`app-mobile-v3-timeline-item ${record.live ? "is-live" : ""}`} key={record.id}><div className="app-mobile-v3-timeline-dot" /><div className="app-mobile-v3-timeline-body"><div className="app-mobile-v3-timeline-top"><strong>{record.topic}</strong><span>+{record.xp} XP</span></div><p>{record.body}</p><div className="app-mobile-v3-timeline-meta"><span>{record.tag}</span><time>{record.time}</time></div></div></article>)}</section>
     </div>
   );
 }
 
-function MobileGrowthV3({ earnedCoins }: { earnedCoins: number }) {
-  const totalMinutes = weeklyBars.reduce((total, bar) => total + Number.parseInt(bar.label, 10), 0);
-  const understandingCount = demoSeed.learningLogs.filter((log) => log.evidence !== "输入").length;
-  const rhythm = 68;
+function MobileGrowthV3({ earnedCoins, metrics }: { earnedCoins: number; metrics: WorkspaceMetrics }) {
+  const rhythm = metrics.levelProgress;
   return (
     <div className="app-mobile-v3-page app-mobile-v3-subpage">
-      <section className="app-mobile-v3-page-title"><span className="app-mobile-v3-label">YOUR RHYTHM</span><h1>看见自己的节奏。</h1><p>成长不是把每一天塞满，而是知道什么让你继续往前。</p></section>
-      <section className="app-mobile-v3-rhythm-card"><div className="app-mobile-v3-rhythm-orbit" style={{ "--rhythm-progress": `${rhythm * 3.6}deg` } as React.CSSProperties}><div><strong>{rhythm}</strong><span>本周节奏</span></div></div><div className="app-mobile-v3-rhythm-copy"><span>当前等级 · LV {demoSeed.user.level}</span><h2>{demoSeed.user.role}</h2><p>距离下一级还差 84 XP</p><div className="app-mobile-v3-rhythm-track"><b style={{ width: "68%" }} /></div></div></section>
-      <div className="app-mobile-v3-stat-grid"><div><Flame size={16} /><span>连续有效行动</span><strong>{demoSeed.user.streak}<small> 天</small></strong></div><div><Clock3 size={16} /><span>本周投入</span><strong>{Math.floor(totalMinutes / 60)}<small>h</small>{totalMinutes % 60}<small>m</small></strong></div><div><BookOpen size={16} /><span>理解记录</span><strong>{understandingCount}<small> 条</small></strong></div><div><Trophy size={16} /><span>成长积分</span><strong>{demoSeed.user.coinBalance + earnedCoins}<small> coin</small></strong></div></div>
-      <section className="app-mobile-v3-week-card"><div className="app-mobile-v3-block-heading"><div><span className="app-mobile-v3-label">LAST 7 DAYS</span><h2>投入的形状</h2></div><BarChart3 size={17} /></div><div className="app-mobile-v3-week-bars">{weeklyBars.map((bar, index) => <div className="app-mobile-v3-week-bar" key={bar.day}><span>{bar.label}</span><i><b className={index === 3 ? "is-highlight" : ""} style={{ height: `${bar.value}%` }} /></i><small>{bar.day}</small></div>)}</div></section>
-      <section className="app-mobile-v3-insight"><span className="app-mobile-v3-insight-icon"><Sparkles size={16} /></span><div><span className="app-mobile-v3-label">AI OBSERVATION</span><p>{demoSeed.insight}</p></div></section>
+      <section className="app-mobile-v3-page-title"><span className="app-mobile-v3-label">YOUR RHYTHM</span><h1>看见自己的节奏。</h1><p>数字都来自本机记录，可在「本机数据」里调整规则。</p></section>
+      <section className="app-mobile-v3-rhythm-card"><div className="app-mobile-v3-rhythm-orbit" style={{ "--rhythm-progress": `${rhythm * 3.6}deg` } as React.CSSProperties}><div><strong>{rhythm}</strong><span>本级进度</span></div></div><div className="app-mobile-v3-rhythm-copy"><span>当前等级 · LV {metrics.level}</span><h2>本机成长等级</h2><p>累计 {metrics.totalXp} XP</p><div className="app-mobile-v3-rhythm-track"><b style={{ width: `${metrics.levelProgress}%` }} /></div></div></section>
+      <div className="app-mobile-v3-stat-grid"><div><Flame size={16} /><span>连续有效行动</span><strong>{metrics.streak}<small> 天</small></strong></div><div><Clock3 size={16} /><span>本周投入</span><strong>{Math.floor(metrics.weekMinutes / 60)}<small>h</small>{metrics.weekMinutes % 60}<small>m</small></strong></div><div><BookOpen size={16} /><span>理解记录</span><strong>{metrics.evidenceCount}<small> 条</small></strong></div><div><Trophy size={16} /><span>成长积分</span><strong>{earnedCoins}<small> coin</small></strong></div></div>
+      <section className="app-mobile-v3-week-card"><div className="app-mobile-v3-block-heading"><div><span className="app-mobile-v3-label">LAST 7 DAYS</span><h2>投入的形状</h2></div><BarChart3 size={17} /></div><div className="app-mobile-v3-week-bars">{metrics.weekBars.map((bar, index) => <div className="app-mobile-v3-week-bar" key={index}><span>{bar.label}</span><i><b style={{ height: `${bar.value}%` }} /></i><small>{bar.day}</small></div>)}</div></section>
+      <section className="app-mobile-v3-insight"><span className="app-mobile-v3-insight-icon"><Sparkles size={16} /></span><div><span className="app-mobile-v3-label">AI OBSERVATION</span><p>任务、记录与结算都在本机 SQLite 里，规则可以随时调整。</p></div></section>
     </div>
   );
 }

@@ -10,6 +10,9 @@ coverage/
 *.tsbuildinfo
 .android-build/
 /.env.local
+skills/
+AGENTS.md
+
 
 # Android/Capacitor generated files and machine-local SDK paths.
 android/.gradle/

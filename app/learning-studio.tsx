@@ -232,16 +232,16 @@ export default function LearningStudio({ compact = false, onBack, onAddLesson }:
 
   return (
     <section className={`learning-studio ${compact ? "is-compact" : ""}`} aria-label="AI 学习课程">
-      <header className="learning-studio-heading">
-        <div>
+      <header className={`learning-studio-heading ${compact ? "" : "is-actions-only"}`}>
+        {compact && <div>
           <div className="eyebrow"><span className="eyebrow-line" /> AI 学习程序</div>
           <h2>从目标，走到能交付的成果。</h2>
           <p>告诉 AI 想学什么；它会编排课程、陪你理解，并在每节课后检查你是否真的会用。</p>
-        </div>
+        </div>}
         {onBack && <button className="learning-back-button" onClick={onBack}><ArrowLeft size={16} /> 返回</button>}
       </header>
 
-      <section className="learning-brief-card">
+      <section className="learning-brief-card" data-tour="course">
         <div className="learning-brief-copy">
           <span className="learning-brief-mark"><Sparkles size={17} /></span>
           <div><strong>从一件想学会的事开始</strong><p>课程不是资料清单。每一节都会留下一个能验证的输出。</p></div>

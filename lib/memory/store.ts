@@ -4,6 +4,7 @@ import { DatabaseSync as LocalDatabase } from 'node:sqlite';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { ensureLocalUser } from './local-user';
 
 const migrations = [String.raw`
   CREATE TABLE users(id TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL, password TEXT NOT NULL);
@@ -61,6 +62,32 @@ const migrations = [String.raw`
     question TEXT NOT NULL,created_at INTEGER NOT NULL,UNIQUE(user_id,quiz_id));
   CREATE TABLE verification_events(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),quiz_id TEXT NOT NULL,
     stage TEXT NOT NULL,outcome TEXT NOT NULL,payload TEXT NOT NULL,created_at INTEGER NOT NULL);
+`, String.raw`
+  ALTER TABLE tasks ADD COLUMN subtitle TEXT NOT NULL DEFAULT '';
+  ALTER TABLE tasks ADD COLUMN scheduled_time TEXT NOT NULL DEFAULT '';
+  ALTER TABLE tasks ADD COLUMN duration TEXT NOT NULL DEFAULT '';
+  ALTER TABLE tasks ADD COLUMN xp INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE tasks ADD COLUMN coin INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE tasks ADD COLUMN rewarded INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE tasks ADD COLUMN updated_at TEXT NOT NULL DEFAULT '';
+  CREATE TABLE workspace_plans(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),
+    plan_type TEXT NOT NULL CHECK(plan_type IN ('goal','intent')),title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',progress INTEGER NOT NULL DEFAULT 0,
+    horizon TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT '进行中',
+    position INTEGER NOT NULL DEFAULT 0);
+  CREATE INDEX workspace_plans_owner ON workspace_plans(user_id,plan_type,position);
+  CREATE TABLE learning_logs(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),
+    text TEXT NOT NULL,topic TEXT NOT NULL DEFAULT '',kind TEXT,minutes INTEGER,output TEXT,
+    intent TEXT NOT NULL DEFAULT 'quick_log',xp INTEGER NOT NULL DEFAULT 0,coin INTEGER NOT NULL DEFAULT 0,
+    mode TEXT NOT NULL DEFAULT 'demo',quiz_id TEXT,quiz_score INTEGER,
+    quiz_rewarded INTEGER NOT NULL DEFAULT 0,occurred_at TEXT NOT NULL);
+  CREATE INDEX learning_logs_owner ON learning_logs(user_id,occurred_at);
+  CREATE TABLE ledger_entries(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),
+    account TEXT NOT NULL CHECK(account IN ('XP','COIN')),amount INTEGER NOT NULL,
+    reason TEXT NOT NULL,source_id TEXT,occurred_at TEXT NOT NULL);
+  CREATE INDEX ledger_owner ON ledger_entries(user_id,occurred_at);
+  CREATE TABLE workspace_settings(user_id TEXT NOT NULL REFERENCES users(id),key TEXT NOT NULL,
+    value TEXT NOT NULL,PRIMARY KEY(user_id,key));
 `];
 
 type Executor = {
@@ -166,6 +193,7 @@ export async function openDatabase(path?: string, options: { migrate?: boolean }
       const version = Number((await db.prepare('SELECT version FROM growth_schema_version WHERE id=1').get())?.version ?? 0);
       if (version !== migrations.length) throw new Error('数据库结构未就绪，请先运行受控迁移。');
     }
+    await ensureLocalUser(db);
     return db;
   } catch (error) { db.close(); throw error; }
 }

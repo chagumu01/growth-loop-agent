@@ -1,3 +1,5 @@
+// 遗留的数据层测试设施：应用运行路径已改为本地单用户（见 local-user.ts），
+// 这里的注册/会话函数仅被所有权隔离测试与 db:verify 脚本使用。
 import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
 import type { Database } from './store';
 import { DomainError } from '../data/errors';

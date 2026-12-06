@@ -1,5 +1,4 @@
 'use client';
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import type { Operation } from '@/lib/tools/operations';
 
@@ -66,8 +65,7 @@ export default function ActionsPanel() {
   }
   const activeParams = active ? JSON.parse(active.params) as Record<string, string> : {};
   return <section className="workspace-page cloud-workspace" aria-label="行动与计划内容">
-    <header className="workspace-heading"><div><span className="eyebrow">NEXT ACTION</span><h2>把下一步安排好</h2><p>查询直接读取；创建和保存操作会先让你核对，再执行。</p></div></header>
-    <form className="panel cloud-card" onSubmit={e => { e.preventDefault(); void perform({ action: 'chat', message: chat, recordId }); }}>
+    <form className="panel cloud-card" data-tour="actions-tool" onSubmit={e => { e.preventDefault(); void perform({ action: 'chat', message: chat, recordId }); }}>
       <label>告诉我你想做什么<input required maxLength={2000} value={chat} onChange={e => setChat(e.target.value)} placeholder="例如：安排明天练习微积分；查看今天的计划" /></label>
       <button className="primary-button" disabled={busy}>整理行动</button>
     </form>
@@ -82,7 +80,6 @@ export default function ActionsPanel() {
       {active?.status === 'pending' && active.tool === tool && <button type="button" className="quiet-button" disabled={busy} onClick={() => void perform({ action: 'revise', id: active.id, version: active.version, params })}>用表单内容修改，需要重新确认</button>}
     </form>}
     <p className="cloud-status" role="status" aria-live="polite">{busy ? '正在处理…' : message}</p>
-    {message.includes('登录') && <Link href="/account">先登录或创建账号</Link>}
     {active && <section className="panel cloud-card" aria-label="操作确认卡">
       <h2>{names[active.tool]} · {states[active.status]}</h2>
       {Object.entries(activeParams).map(([key, value]) => <p key={key}><strong>{{ title: '标题', date: '日期', content: '内容', source: '来源', category: '分类', recordId: '复习记录' }[key] || key}：</strong>{key === 'recordId' ? records.find(r => r.id === value)?.title || '原记录' : key === 'category' ? categoryNames[value] || value : value}</p>)}

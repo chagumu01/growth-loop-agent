@@ -1,6 +1,5 @@
 import { traceRequest } from '@/lib/observability/trace';
-import { cookies } from 'next/headers';
-import { authenticate, SESSION_COOKIE } from '@/lib/memory/auth';
+import { LOCAL_USER } from '@/lib/memory/local-user';
 import { failure, json, readBody } from '@/lib/memory/http';
 import { openDatabase } from '@/lib/memory/store';
 import { getOperation, listOperations } from '@/lib/tools/operations';
@@ -16,7 +15,7 @@ export const runtime = 'nodejs';
 async function handleGET(request: Request) {
   const db = await openDatabase();
   try {
-    const owner = (await authenticate(db, (await cookies()).get(SESSION_COOKIE)?.value)).id;
+    const owner = LOCAL_USER.id;
     const id = new URL(request.url).searchParams.get('id');
     return json(id ? { operation: (await getOperation(db, owner, id)) } : { operations: (await listOperations(db, owner)),
       records: (await db.prepare('SELECT id,title FROM records WHERE user_id=? ORDER BY updated_at DESC LIMIT 100').all(owner)) });
@@ -26,7 +25,7 @@ async function handleGET(request: Request) {
 async function handlePOST(request: Request) {
   const db = await openDatabase();
   try {
-    const owner = (await authenticate(db, (await cookies()).get(SESSION_COOKIE)?.value)).id;
+    const owner = LOCAL_USER.id;
     const body = await readBody(request);
     if (body.action === 'chat') {
       const proposal = planFromMessage(body.message, typeof body.recordId === 'string' ? body.recordId : undefined);
